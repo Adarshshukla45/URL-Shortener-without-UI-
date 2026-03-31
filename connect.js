@@ -1,7 +1,9 @@
-const mongoose = require("mongoose");
+const mongoose = require('mongoose');
 
-async function connecttomongoDB(url) {
-  return mongoose.connect(url);
+async function connectToMongoDB(url){
+    return mongoose.connect(url);
 }
 
-module.exports = { connecttomongoDB };
+module.exports= {
+    connectToMongoDB
+}

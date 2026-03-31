@@ -1,45 +1,74 @@
 const express = require("express");
-const urlRoute = require("./Routes/url");
-const { connecttomongoDB } = require("./connect");
-const URL=require('./Models/url')
+const { connectToMongoDB } = require('./connect')
+const urlRoute = require('./routes/url')
+const staticRoute = require('./routes/staticRoute')
+const path = require('path')
+const URL = require('./models/url');
+
 const app = express();
-const PORT = 8000;
+const PORT = 8001;
 
-app.use(express.json());
+connectToMongoDB('mongodb://127.0.0.1:27017/short-url')
+.then (()=> console.log("MongoDB connected"))
 
-// TEST ROUTE
-app.post("/ping", (req, res) => {
-  console.log("PING HIT");
-  res.send("pong");
-});
+app.set("view engine" , "ejs")
+app.set("views" , path.resolve("./views"))
 
-// MAIN URL ROUTE
-app.use("/url", urlRoute);
+app.use(express.json())
+app.use(express.urlencoded({extended:false})) //for form data
+
+app.use("/url" , urlRoute)
+app.use("/" , staticRoute)
+
+// Server Side Rendering -> 
+// Write html on server side -> complicated
+// For ease we use EJS
+app.get('/test' , async(req , res)=>{
+  const allUrls = await URL.find({});
+  // return res.end(`
+  //   <html>
+  //     <head></head>
+  //     <body>
+  //       <ol>
+  //         ${allUrls.map( url => `<li>
+  //           ${url.shortId} - 
+  //           ${url.redirectURL} - 
+  //           ${url.visitHistory.length}</li>`
+  //           ).join("")
+  //           }
+  //       </ol>
+  //     </body>
+  //   </html>`
+    
+  // )
+  
+  return res.render('home',{
+    urls: allUrls,
+  })
+})
+
+
 
 app.get("/:shortID", async (req, res) => {
-  const shortID = req.params.shortID;
+    const shortID = req.params.shortID;
 
-  const entry = await URL.findOneAndUpdate(
-    { shortID },
-    {
-      $push: {
-        visitHistory: { timestamp: Date.now() },
-      },
-    },
-    { new: true }
-  );
+    const entry = await URL.findOneAndUpdate(
+        { shortID: shortID },
+        {
+            $push: {
+                visitHistory: {
+                    timestamp: Date.now(),
+                },
+            },
+        },
+        { new: true }
+    );
 
-  if (!entry) return res.status(404).send("URL not found");
+    if (!entry) {
+        return res.status(404).send("Short URL not found");
+    }
 
-  res.redirect(entry.redirectURL);
+    return res.redirect(entry.redirectURL);
 });
 
-
-
-connecttomongoDB("mongodb://127.0.0.1:27017/short-url")
-  .then(() => console.log("MONGODB connected"))
-  .catch(err => console.log("DB ERROR:", err));
-
-app.listen(PORT, () =>
-  console.log(`Server started at port ${PORT}`)
-);
+app.listen(PORT , ()=> console.log(`Server started at port : ${PORT}`))
